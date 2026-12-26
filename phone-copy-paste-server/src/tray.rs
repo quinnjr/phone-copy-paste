@@ -11,11 +11,17 @@ pub struct TrayHandle(Box<dyn std::any::Any>);
 // ---------------------------------------------------------------------------
 #[cfg(target_os = "linux")]
 pub fn create_tray(tx: std_mpsc::Sender<TrayAction>) -> TrayHandle {
+    use ksni::blocking::TrayMethods;
+
     struct PhonePasteTray {
         tx: std_mpsc::Sender<TrayAction>,
     }
 
     impl ksni::Tray for PhonePasteTray {
+        fn id(&self) -> String {
+            "phone-copy-paste".into()
+        }
+
         fn title(&self) -> String {
             "Phone Copy Paste".into()
         }
@@ -47,9 +53,15 @@ pub fn create_tray(tx: std_mpsc::Sender<TrayAction>) -> TrayHandle {
         }
     }
 
-    let service = ksni::TrayService::new(PhonePasteTray { tx });
-    service.spawn();
-    TrayHandle(Box::new(()))
+    // The tray host may start after us, so keep waiting for it instead of giving up.
+    // Without D-Bus there is no tray, but the window still works.
+    match (PhonePasteTray { tx }).assume_sni_available(true).spawn() {
+        Ok(handle) => TrayHandle(Box::new(handle)),
+        Err(e) => {
+            eprintln!("system tray unavailable: {e}");
+            TrayHandle(Box::new(()))
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
