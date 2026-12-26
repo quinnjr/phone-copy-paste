@@ -49,8 +49,12 @@ jobs:
           install: >-
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gcc
 
-      - uses: dtolnay/rust-toolchain@nightly
+      # MSYS2's GTK is built with GCC, so Windows needs the matching GNU toolchain
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ runner.os == 'Windows' && 'nightly-x86_64-pc-windows-gnu' || 'nightly' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -66,7 +70,7 @@ jobs:
         shell: msys2 {0}
         working-directory: phone-copy-paste-server
         run: |
-          export PATH="/ucrt64/bin:$PATH"
+          export PATH="/ucrt64/bin:$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
           cargo build --release
 
       - uses: actions/upload-artifact@v4
